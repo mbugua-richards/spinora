@@ -1,0 +1,23 @@
+name: spinora
+description: A social casino slot app built in Flutter with Supabase.
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ">=3.12.0 <4.0.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  supabase_flutter: ^2.16.0
+  in_app_purchase: ^3.2.0
+  flutter_local_notifications: ^18.0.0
+  cupertino_icons: ^1.0.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
