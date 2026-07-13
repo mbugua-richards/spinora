@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:spinora/theme/fortune_trail_theme.dart';
 import '../services/supabase_service.dart';
 
 class AuthScreen extends StatefulWidget {
@@ -62,7 +63,8 @@ class _AuthScreenState extends State<AuthScreen> {
 
       if (!_isLogin && response.session == null) {
         setState(() {
-          _message = 'Account created. Check your email to confirm it, then sign in.';
+          _message =
+              'Account created. Check your email to confirm it, then sign in.';
           _isError = false;
           _isLogin = true;
         });
@@ -87,7 +89,10 @@ class _AuthScreenState extends State<AuthScreen> {
   }
 
   String _friendlyAuthError(Object error) {
-    final message = error.toString().replaceFirst('AuthException(message: ', '');
+    final message = error.toString().replaceFirst(
+      'AuthException(message: ',
+      '',
+    );
     if (message.contains('Invalid login credentials')) {
       return 'Those login details did not match an account.';
     }
@@ -104,9 +109,7 @@ class _AuthScreenState extends State<AuthScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       body: Container(
-        decoration: const BoxDecoration(
-          color: Color(0xFF12090B),
-        ),
+        decoration: BoxDecoration(gradient: FortuneTrailTheme.duskGradient),
         child: SafeArea(
           child: Center(
             child: SingleChildScrollView(
@@ -119,27 +122,51 @@ class _AuthScreenState extends State<AuthScreen> {
                     const Icon(
                       Icons.casino,
                       size: 62,
-                      color: Color(0xFFFFD66B),
+                      color: FortuneTrailTheme.savannaGold,
                     ),
                     const SizedBox(height: 12),
                     Text(
                       'Spinora',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.displaySmall?.copyWith(
-                            color: const Color(0xFFFFD66B),
-                            fontWeight: FontWeight.w900,
-                          ),
+                        color: FortuneTrailTheme.savannaGold,
+                        fontWeight: FontWeight.w900,
+                      ),
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      _isLogin ? 'Enter the lounge' : 'Create your player account',
+                      _isLogin
+                          ? 'Enter the lounge'
+                          : 'Create your player account',
                       textAlign: TextAlign.center,
                       style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                            color: const Color(0xFFE7D7B2),
-                          ),
+                        color: FortuneTrailTheme.warmIvory.withValues(
+                          alpha: 0.9,
+                        ),
+                      ),
                     ),
                     const SizedBox(height: 28),
-                    Card(
+                    Container(
+                      decoration: BoxDecoration(
+                        color: FortuneTrailTheme.deepCanopy.withValues(
+                          alpha: 0.92,
+                        ),
+                        borderRadius: BorderRadius.circular(24),
+                        border: Border.all(
+                          color: FortuneTrailTheme.savannaGold.withValues(
+                            alpha: 0.2,
+                          ),
+                        ),
+                        boxShadow: [
+                          BoxShadow(
+                            color: FortuneTrailTheme.nearBlack.withValues(
+                              alpha: 0.55,
+                            ),
+                            blurRadius: 20,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
                       child: Padding(
                         padding: const EdgeInsets.all(18),
                         child: Column(
@@ -147,9 +174,23 @@ class _AuthScreenState extends State<AuthScreen> {
                           children: [
                             TextField(
                               controller: _emailController,
-                              decoration: const InputDecoration(
+                              decoration: InputDecoration(
                                 labelText: 'Email',
-                                prefixIcon: Icon(Icons.email_outlined),
+                                prefixIcon: const Icon(Icons.email_outlined),
+                                labelStyle: TextStyle(
+                                  color: FortuneTrailTheme.warmIvory.withValues(
+                                    alpha: 0.7,
+                                  ),
+                                ),
+                                filled: true,
+                                fillColor: FortuneTrailTheme.nearBlack
+                                    .withValues(alpha: 0.35),
+                                border: OutlineInputBorder(
+                                  borderSide: BorderSide(
+                                    color: FortuneTrailTheme.savannaGold
+                                        .withValues(alpha: 0.35),
+                                  ),
+                                ),
                               ),
                               keyboardType: TextInputType.emailAddress,
                               autofillHints: const [AutofillHints.email],
@@ -157,9 +198,23 @@ class _AuthScreenState extends State<AuthScreen> {
                             const SizedBox(height: 14),
                             TextField(
                               controller: _passwordController,
-                              decoration: const InputDecoration(
+                              decoration: InputDecoration(
                                 labelText: 'Password',
-                                prefixIcon: Icon(Icons.lock_outline),
+                                prefixIcon: const Icon(Icons.lock_outline),
+                                labelStyle: TextStyle(
+                                  color: FortuneTrailTheme.warmIvory.withValues(
+                                    alpha: 0.7,
+                                  ),
+                                ),
+                                filled: true,
+                                fillColor: FortuneTrailTheme.nearBlack
+                                    .withValues(alpha: 0.35),
+                                border: OutlineInputBorder(
+                                  borderSide: BorderSide(
+                                    color: FortuneTrailTheme.savannaGold
+                                        .withValues(alpha: 0.35),
+                                  ),
+                                ),
                               ),
                               obscureText: true,
                               autofillHints: const [AutofillHints.password],
@@ -187,24 +242,38 @@ class _AuthScreenState extends State<AuthScreen> {
                               const SizedBox(height: 14),
                             ],
                             ElevatedButton.icon(
+                              style: ElevatedButton.styleFrom(
+                                backgroundColor: FortuneTrailTheme.savannaGold,
+                                foregroundColor: FortuneTrailTheme.nearBlack,
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 16,
+                                ),
+                              ),
                               onPressed: _isLoading ? null : _submit,
                               icon: _isLoading
                                   ? const SizedBox(
                                       width: 18,
                                       height: 18,
-                                      child: CircularProgressIndicator(strokeWidth: 2),
+                                      child: CircularProgressIndicator(
+                                        strokeWidth: 2,
+                                      ),
                                     )
                                   : const Icon(Icons.login),
-                              label: Text(_isLogin ? 'Sign In' : 'Sign Up'),
+                              label: Text(
+                                _isLogin ? 'Sign In' : 'Sign Up',
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
                             ),
                             const SizedBox(height: 10),
                             TextButton(
                               onPressed: _isLoading
                                   ? null
                                   : () => setState(() {
-                                        _isLogin = !_isLogin;
-                                        _message = null;
-                                      }),
+                                      _isLogin = !_isLogin;
+                                      _message = null;
+                                    }),
                               child: Text(
                                 _isLogin
                                     ? 'Need an account? Sign up'

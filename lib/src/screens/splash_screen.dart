@@ -19,8 +19,10 @@ class _SplashScreenState extends State<SplashScreen> {
   Future<void> _checkOnboardingStatus() async {
     final user = AuthService.currentUser;
     if (user == null) {
-      if (!mounted) return;
-      Navigator.pushReplacementNamed(context, '/auth');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.pushReplacementNamed(context, '/auth');
+      });
       return;
     }
 
@@ -34,11 +36,17 @@ class _SplashScreenState extends State<SplashScreen> {
     if (!mounted) return;
 
     if (profileResponse == null || profileResponse['date_of_birth'] == null) {
-      Navigator.pushReplacementNamed(context, '/age-gate');
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        Navigator.pushReplacementNamed(context, '/age-gate');
+      });
       return;
     }
 
-    Navigator.pushReplacementNamed(context, '/home');
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      Navigator.pushReplacementNamed(context, '/home');
+    });
   }
 
   @override
