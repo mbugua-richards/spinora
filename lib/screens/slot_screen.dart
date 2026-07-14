@@ -250,20 +250,20 @@ class _SlotScreenState extends State<SlotScreen>
     final flavor = !isWin ? _pickFlavor(_currentChapter.lossFlavorText) : null;
 
     setState(() {
-      _balance -= _wager;
       _energy -= energyCost;
-      _balance += payout;
-      _reelData.setRange(0, 3, newReel);
       if (isWin) {
+        _balance += payout;
         _won = payout;
         _streak++;
         _chapterWins++;
         _winning = true;
       } else {
+        _balance -= _wager;
         _won = 0;
         _streak = 0;
         _winning = false;
       }
+      _reelData.setRange(0, 3, newReel);
       _spinning = false;
       _showResult = true;
       _narration = narration;

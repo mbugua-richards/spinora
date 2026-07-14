@@ -45,12 +45,12 @@ class _SpinButtonState extends State<SpinButton>
     super.dispose();
   }
 
-  void _handleTapDown(TapDownDetails details) {
+  void _handleTapDown(PointerDownEvent event) {
     if (!widget.canSpin || widget.spinning) return;
     setState(() => _pressed = true);
   }
 
-  void _handleTapUp(TapUpDetails details) {
+  void _handleTapUp(PointerUpEvent event) {
     if (!widget.canSpin || widget.spinning) return;
     setState(() => _pressed = false);
     widget.onSpin();
@@ -79,14 +79,14 @@ class _SpinButtonState extends State<SpinButton>
             event.kind != PointerDeviceKind.mouse) {
           return;
         }
-        _handleTapDown(event as TapDownDetails);
+        _handleTapDown(event);
       },
       onPointerUp: (event) {
         if (event.kind != PointerDeviceKind.touch &&
             event.kind != PointerDeviceKind.mouse) {
           return;
         }
-        _handleTapUp(event as TapUpDetails);
+        _handleTapUp(event);
       },
       onPointerCancel: (PointerCancelEvent event) => _handleTapCancel(),
       child: AnimatedBuilder(
