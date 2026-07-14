@@ -88,7 +88,7 @@ class _StoryMapScreenState extends State<StoryMapScreen> {
   Widget _buildSubtitle(BuildContext context) {
     final current = chapters[_currentChapterIndex];
     return Text(
-      'Chapter ${current.index} of 12 — ${current.name}',
+      'Chapter ${current.index} of ${chapters.length} — ${current.name}',
       style: TextStyle(
         fontFamily: 'Nunito Sans',
         fontSize: 13,

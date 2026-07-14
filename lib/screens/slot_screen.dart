@@ -1,5 +1,7 @@
+import 'dart:async';
 import 'dart:math';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:spinora/theme/fortune_trail_theme.dart';
 import '../models/chapter_data.dart';
 import '../widgets/chapter_banner.dart';
@@ -15,11 +17,17 @@ class SlotScreen extends StatefulWidget {
 
 class _SlotScreenState extends State<SlotScreen>
     with SingleTickerProviderStateMixin {
+  static const int _maxEnergy = 10;
+  static const int _energyRegenMinutes = 2;
+  static const int _startBalance = 1000;
+  static const int _startEnergy = 5;
+
   final int _wager = 50;
-  int _balance = 2480;
+  int _balance = _startBalance;
   int _won = 0;
   int _streak = 0;
   int _chapterWins = 0;
+  int _energy = _startEnergy;
   bool _spinning = false;
   bool _showResult = false;
   bool _winning = false;
@@ -32,13 +40,14 @@ class _SlotScreenState extends State<SlotScreen>
   late final List<FixedExtentScrollController> _wheelControllers;
   late List<String> _reelData;
 
+  Timer? _energyTimer;
+
   Chapter get _currentChapter => chapters.firstWhere(
     (c) => c.status == ChapterStatus.current,
     orElse: () => chapters.first,
   );
 
   String get _actionVerb => _currentChapter.actionVerb;
-
   List<String> get _icons => _currentChapter.symbols;
 
   @override
@@ -57,10 +66,13 @@ class _SlotScreenState extends State<SlotScreen>
       parent: _spinController,
       curve: Curves.easeInOutCubic,
     );
+    _loadProgress();
+    _startEnergyRegen();
   }
 
   @override
   void dispose() {
+    _energyTimer?.cancel();
     for (final controller in _wheelControllers) {
       controller.dispose();
     }
@@ -68,12 +80,86 @@ class _SlotScreenState extends State<SlotScreen>
     super.dispose();
   }
 
+  Future<void> _loadProgress() async {
+    final prefs = await SharedPreferences.getInstance();
+    final savedBalance = prefs.getInt('fortune_trail_balance');
+    final savedChapterIndex = prefs.getInt('fortune_trail_chapter_index');
+    final savedChapterWins = prefs.getInt('fortune_trail_chapter_wins');
+    final savedEnergy = prefs.getInt('fortune_trail_energy');
+    final savedEnergyTime = prefs.getInt('fortune_trail_last_energy_time');
+
+    if (savedBalance != null) {
+      _balance = savedBalance;
+    }
+    if (savedChapterIndex != null && savedChapterIndex >= 0 && savedChapterIndex < chapters.length) {
+      for (var i = 0; i < chapters.length; i++) {
+        chapters[i].status = i == savedChapterIndex
+            ? ChapterStatus.current
+            : i < savedChapterIndex
+                ? ChapterStatus.completed
+                : ChapterStatus.locked;
+      }
+      _chapterWins = savedChapterWins ?? 0;
+    } else {
+      chapters[0].status = ChapterStatus.current;
+      for (var i = 1; i < chapters.length; i++) {
+        chapters[i].status = ChapterStatus.locked;
+      }
+      _chapterWins = 0;
+    }
+
+    if (savedEnergy != null) {
+      _energy = savedEnergy.clamp(0, _maxEnergy);
+    }
+
+    if (savedEnergyTime != null) {
+      final lastTime = DateTime.fromMillisecondsSinceEpoch(savedEnergyTime);
+      final elapsed = DateTime.now().difference(lastTime).inMinutes;
+      final regen = elapsed ~/ _energyRegenMinutes;
+      if (regen > 0) {
+        _energy = (_energy + regen).clamp(0, _maxEnergy);
+      }
+    }
+
+    setState(() {});
+  }
+
+  Future<void> _saveProgress() async {
+    final prefs = await SharedPreferences.getInstance();
+    final currentIndex = chapters.indexWhere((c) => c.status == ChapterStatus.current);
+    await prefs.setInt('fortune_trail_balance', _balance);
+    if (currentIndex >= 0) {
+      await prefs.setInt('fortune_trail_chapter_index', currentIndex);
+      await prefs.setInt('fortune_trail_chapter_wins', _chapterWins);
+    }
+    await prefs.setInt('fortune_trail_energy', _energy);
+    await prefs.setInt('fortune_trail_last_energy_time', DateTime.now().millisecondsSinceEpoch);
+  }
+
+  void _startEnergyRegen() {
+    _energyTimer?.cancel();
+    _energyTimer = Timer.periodic(const Duration(seconds: 1), (_) async {
+      final prefs = await SharedPreferences.getInstance();
+      final savedEnergyTime = prefs.getInt('fortune_trail_last_energy_time');
+      if (savedEnergyTime == null) return;
+
+      final lastTime = DateTime.fromMillisecondsSinceEpoch(savedEnergyTime);
+      final elapsed = DateTime.now().difference(lastTime).inMinutes;
+      final regen = elapsed ~/ _energyRegenMinutes;
+
+      if (regen > 0 && _energy < _maxEnergy) {
+        setState(() {
+          _energy = (_energy + regen).clamp(0, _maxEnergy);
+        });
+        await _saveProgress();
+      }
+    });
+  }
+
   String _pickFlavor(List<String> pool) => pool[_random.nextInt(pool.length)];
 
   String? _pickWinNarration(List<String>? newReel) {
-    if (newReel == null || newReel.isEmpty) {
-      return null;
-    }
+    if (newReel == null || newReel.isEmpty) return null;
     if (newReel[0] == newReel[1] && newReel[1] == newReel[2]) {
       return _currentChapter.winNarrations[newReel[0]];
     }
@@ -96,9 +182,12 @@ class _SlotScreenState extends State<SlotScreen>
     final currentIndex = chapters.indexWhere((c) => c.status == ChapterStatus.current);
     if (currentIndex < 0 || currentIndex >= chapters.length - 1) return;
 
-    chapters[currentIndex].status = ChapterStatus.completed;
-    chapters[currentIndex + 1].status = ChapterStatus.current;
-    _chapterWins = 0;
+    setState(() {
+      chapters[currentIndex].status = ChapterStatus.completed;
+      chapters[currentIndex + 1].status = ChapterStatus.current;
+      _chapterWins = 0;
+    });
+    _saveProgress();
   }
 
   void _resetWheelControllers() {
@@ -109,9 +198,17 @@ class _SlotScreenState extends State<SlotScreen>
     }
   }
 
+  int _countMatches(List<String> reel) {
+    if (reel[0] == reel[1] && reel[1] == reel[2]) return 3;
+    if (reel[0] == reel[1] || reel[1] == reel[2] || reel[0] == reel[2]) return 2;
+    return 0;
+  }
+
   Future<void> _doSpin() async {
     if (_spinning) return;
     if (_balance < _wager) return;
+    final energyCost = _currentChapter.energyCost;
+    if (_energy < energyCost) return;
 
     setState(() {
       _spinning = true;
@@ -143,22 +240,18 @@ class _SlotScreenState extends State<SlotScreen>
 
     await Future.delayed(const Duration(milliseconds: 1450));
 
-    final isWin = _random.nextBool();
-
-    int payout = 0;
-    if (isWin && newReel[0] == newReel[1] && newReel[1] == newReel[2]) {
-      payout = _wager * 3;
-    } else if (isWin) {
-      payout = _wager ~/ 2;
-    }
+    final matchCount = _countMatches(newReel);
+    final isWin = matchCount >= 2;
+    final basePayout = matchCount == 3 ? _wager * 3 : (matchCount == 2 ? _wager : 0);
+    final difficulty = _currentChapter.difficulty;
+    final payout = (basePayout / difficulty).round();
 
     final narration = isWin ? _pickWinNarration(newReel) : null;
-    final flavor = (!isWin)
-        ? _pickFlavor(_currentChapter.lossFlavorText)
-        : null;
+    final flavor = !isWin ? _pickFlavor(_currentChapter.lossFlavorText) : null;
 
     setState(() {
       _balance -= _wager;
+      _energy -= energyCost;
       _balance += payout;
       _reelData.setRange(0, 3, newReel);
       if (isWin) {
@@ -178,17 +271,14 @@ class _SlotScreenState extends State<SlotScreen>
     });
 
     _tryAdvanceChapter();
+    _saveProgress();
     _resetWheelControllers();
   }
 
   @override
   Widget build(BuildContext context) {
     final chapter = _currentChapter;
-    final remaining = (chapter.winsToUnlock - _chapterWins).clamp(
-      0,
-      chapter.winsToUnlock,
-    );
-
+    final remaining = (chapter.winsToUnlock - _chapterWins).clamp(0, chapter.winsToUnlock);
     final screenSize = MediaQuery.of(context).size;
     final contentMaxWidth = min(760.0, screenSize.width - 32);
 
@@ -205,10 +295,7 @@ class _SlotScreenState extends State<SlotScreen>
             child: ConstrainedBox(
               constraints: BoxConstraints(maxWidth: contentMaxWidth),
               child: SingleChildScrollView(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 12,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -223,7 +310,8 @@ class _SlotScreenState extends State<SlotScreen>
                     Center(
                       child: SpinButton(
                         onSpin: _doSpin,
-                        canSpin: !_spinning && _balance >= _wager,
+                        canSpin: !_spinning && _balance >= _wager && _energy >= chapter.energyCost,
+                        spinning: _spinning,
                         label: _actionVerb.toUpperCase(),
                       ),
                     ),
@@ -233,7 +321,7 @@ class _SlotScreenState extends State<SlotScreen>
                     _buildProgressCaption(remaining),
                     if (_showResult && _narration != null) ...[
                       const SizedBox(height: 16),
-                      _buildNarrationBanner(_narration!),
+                      _buildWinBanner(),
                     ],
                     if (_showResult && _won > 0 && _narration == null) ...[
                       const SizedBox(height: 16),
@@ -243,6 +331,8 @@ class _SlotScreenState extends State<SlotScreen>
                       const SizedBox(height: 16),
                       _buildFlavorBanner(_flavor!),
                     ],
+                    const SizedBox(height: 16),
+                    _buildEnergyBar(),
                   ],
                 ),
               ),
@@ -297,6 +387,73 @@ class _SlotScreenState extends State<SlotScreen>
     );
   }
 
+  Widget _buildEnergyBar() {
+    final chapter = _currentChapter;
+    final progress = _energy / _maxEnergy;
+    final cost = chapter.energyCost;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A2A3A).withValues(alpha: 0.6),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: FortuneTrailTheme.warmIvory.withValues(alpha: 0.15),
+        ),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.bolt_rounded, color: FortuneTrailTheme.sunsetEmber, size: 20),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Text(
+                      'Energy',
+                      style: TextStyle(
+                        fontFamily: 'Nunito Sans',
+                        fontSize: 12,
+                        color: FortuneTrailTheme.warmIvory.withValues(alpha: 0.7),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    Text(
+                      '$_energy / $_maxEnergy  (cost: $cost)',
+                      style: TextStyle(
+                        fontFamily: 'Baloo 2',
+                        fontSize: 13,
+                        color: FortuneTrailTheme.warmIvory,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: LinearProgressIndicator(
+                    value: progress,
+                    backgroundColor: const Color(0xFF2A2A3A).withValues(alpha: 0.5),
+                    valueColor: AlwaysStoppedAnimation<Color>(
+                      _energy >= cost
+                          ? FortuneTrailTheme.sunsetEmber
+                          : FortuneTrailTheme.warmIvory.withValues(alpha: 0.4),
+                    ),
+                    minHeight: 6,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildReelFrame() {
     return AnimatedBuilder(
       animation: _spinController,
@@ -309,38 +466,39 @@ class _SlotScreenState extends State<SlotScreen>
             ..setEntry(3, 2, 0.0012)
             ..rotateX(frameTilt * 0.25)
             ..rotateY(sin(progress * pi * 2) * 0.03),
-          child: Container(
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              gradient: FortuneTrailTheme.reelGoldGradient,
-              borderRadius: BorderRadius.circular(26),
-              boxShadow: [
-                BoxShadow(
-                  color: FortuneTrailTheme.nearBlack.withValues(alpha: 0.45),
-                  blurRadius: 28,
-                  offset: const Offset(0, 12),
-                ),
-              ],
-            ),
-            child: Container(
-              decoration: BoxDecoration(
-                color: const Color(0xFF10121A),
-                borderRadius: BorderRadius.circular(22),
-                border: Border.all(
-                  color: FortuneTrailTheme.savannaGold.withValues(alpha: 0.22),
-                  width: 1.5,
-                ),
-              ),
-              child: SizedBox(
-                height: 220,
-                child: Row(
-                  children: List.generate(3, (i) => _buildReelWheel(i)),
-                ),
-              ),
-            ),
-          ),
+          child: child,
         );
       },
+      child: Container(
+        padding: const EdgeInsets.all(14),
+        decoration: BoxDecoration(
+          gradient: FortuneTrailTheme.reelGoldGradient,
+          borderRadius: BorderRadius.circular(26),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x730A1A10),
+              blurRadius: 28,
+              offset: Offset(0, 12),
+            ),
+          ],
+        ),
+        child: Container(
+          decoration: BoxDecoration(
+            color: const Color(0xFF10121A),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(
+              color: FortuneTrailTheme.savannaGold.withValues(alpha: 0.22),
+              width: 1.5,
+            ),
+          ),
+          child: SizedBox(
+            height: 220,
+            child: Row(
+              children: List.generate(3, (i) => _buildReelWheel(i)),
+            ),
+          ),
+        ),
+      ),
     );
   }
 
@@ -400,13 +558,13 @@ class _SlotScreenState extends State<SlotScreen>
                     right: 0,
                     child: Container(
                       height: 100,
-                      decoration: BoxDecoration(
+                      decoration: const BoxDecoration(
                         gradient: LinearGradient(
                           colors: [
-                            Colors.black.withValues(alpha: 0.55),
-                            Colors.transparent,
-                            Colors.transparent,
-                            Colors.black.withValues(alpha: 0.55),
+                            Color(0x8C000000),
+                            Color(0x00000000),
+                            Color(0x00000000),
+                            Color(0x8C000000),
                           ],
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
@@ -423,12 +581,8 @@ class _SlotScreenState extends State<SlotScreen>
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: [
-                            FortuneTrailTheme.savannaGold.withValues(
-                              alpha: 0.9,
-                            ),
-                            FortuneTrailTheme.savannaGold.withValues(
-                              alpha: 0.05,
-                            ),
+                            FortuneTrailTheme.savannaGold.withValues(alpha: 0.9),
+                            FortuneTrailTheme.savannaGold.withValues(alpha: 0.05),
                           ],
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
@@ -445,12 +599,8 @@ class _SlotScreenState extends State<SlotScreen>
                       decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: [
-                            FortuneTrailTheme.savannaGold.withValues(
-                              alpha: 0.05,
-                            ),
-                            FortuneTrailTheme.savannaGold.withValues(
-                              alpha: 0.85,
-                            ),
+                            FortuneTrailTheme.savannaGold.withValues(alpha: 0.05),
+                            FortuneTrailTheme.savannaGold.withValues(alpha: 0.85),
                           ],
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
@@ -565,38 +715,6 @@ class _SlotScreenState extends State<SlotScreen>
             textAlign: TextAlign.center,
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildNarrationBanner(String narration) {
-    return Container(
-      key: const ValueKey('narration'),
-      padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            FortuneTrailTheme.duskViolet.withValues(alpha: 0.88),
-            FortuneTrailTheme.deepCanopy.withValues(alpha: 0.88),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(
-          color: FortuneTrailTheme.savannaGold.withValues(alpha: 0.5),
-        ),
-      ),
-      child: Text(
-        narration,
-        style: const TextStyle(
-          fontFamily: 'Nunito Sans',
-          fontWeight: FontWeight.w700,
-          fontSize: 15,
-          color: FortuneTrailTheme.warmIvory,
-          height: 1.3,
-        ),
-        textAlign: TextAlign.center,
       ),
     );
   }

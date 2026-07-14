@@ -106,41 +106,37 @@ class _PulsingNodeState extends State<_PulsingNode>
       animation: _controller,
       builder: (context, child) {
         final scale = 1.0 + (_controller.value * 0.06);
-        final shadowBlur = 18.0 + (_controller.value * 12.0);
-
-        return Transform.scale(
-          scale: scale,
-          child: GestureDetector(
-            onTap: widget.onTap,
-            child: Container(
-              width: widget.size,
-              height: widget.size,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: widget.fillColor,
-                boxShadow: [
-                  BoxShadow(
-                    color: FortuneTrailTheme.sunsetEmber.withValues(alpha: 0.65),
-                    blurRadius: shadowBlur,
-                    spreadRadius: 6,
-                  ),
-                ],
+        return Transform.scale(scale: scale, child: child);
+      },
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: Container(
+          width: widget.size,
+          height: widget.size,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: widget.fillColor,
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0xA6FF6B35),
+                blurRadius: 24,
+                spreadRadius: 6,
               ),
-              child: Center(
-                child: Text(
-                  widget.label,
-                  style: const TextStyle(
-                    color: FortuneTrailTheme.warmIvory,
-                    fontWeight: FontWeight.w800,
-                    fontSize: 22,
-                    fontFamily: 'Baloo 2',
-                  ),
-                ),
+            ],
+          ),
+          child: Center(
+            child: Text(
+              widget.label,
+              style: const TextStyle(
+                color: FortuneTrailTheme.warmIvory,
+                fontWeight: FontWeight.w800,
+                fontSize: 22,
+                fontFamily: 'Baloo 2',
               ),
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }

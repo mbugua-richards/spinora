@@ -45,6 +45,8 @@ class Chapter {
   final ChapterStory story;
   final List<String> symbols;
   final int winsToUnlock;
+  final int energyCost;
+  final double difficulty;
 
   Chapter({
     required this.index,
@@ -55,6 +57,8 @@ class Chapter {
     required this.story,
     required this.symbols,
     this.winsToUnlock = 2,
+    this.energyCost = 1,
+    this.difficulty = 1.0,
   });
 
   String get actionVerb => story.actionVerb;
@@ -98,6 +102,8 @@ List<Chapter> chapters = [
       ),
     ),
     symbols: ['🌳', '💧', '🦓', '☀️', '🌰'],
+    energyCost: 1,
+    difficulty: 1.0,
   ),
   Chapter(
     index: 2,
@@ -129,6 +135,8 @@ List<Chapter> chapters = [
       ),
     ),
     symbols: ['🛶', '🪨', '🐟', '🌉', '🏮'],
+    energyCost: 1,
+    difficulty: 1.0,
   ),
   Chapter(
     index: 3,
@@ -161,6 +169,8 @@ List<Chapter> chapters = [
       ),
     ),
     symbols: ['🐚', '🫙', '🧵', '⚓', '🧭'],
+    energyCost: 1,
+    difficulty: 1.2,
   ),
   Chapter(
     index: 4,
@@ -194,6 +204,8 @@ List<Chapter> chapters = [
       ),
     ),
     symbols: ['🌲', '🪵', '🌫️', '🪶', '🌊'],
+    energyCost: 2,
+    difficulty: 1.4,
   ),
   Chapter(
     index: 5,
@@ -221,6 +233,8 @@ List<Chapter> chapters = [
       ),
     ),
     symbols: ['🗿', '🌿', '🎭'],
+    energyCost: 2,
+    difficulty: 1.5,
   ),
   Chapter(
     index: 6,
@@ -248,6 +262,8 @@ List<Chapter> chapters = [
       ),
     ),
     symbols: ['🔥', '⚒️', '⚔️'],
+    energyCost: 2,
+    difficulty: 1.6,
   ),
   Chapter(
     index: 7,
@@ -275,6 +291,8 @@ List<Chapter> chapters = [
       ),
     ),
     symbols: ['🌌', '❄️', '🌨️'],
+    energyCost: 2,
+    difficulty: 1.7,
   ),
   Chapter(
     index: 8,
@@ -302,6 +320,8 @@ List<Chapter> chapters = [
       ),
     ),
     symbols: ['☁️', '🪽', '🏰'],
+    energyCost: 3,
+    difficulty: 1.8,
   ),
   Chapter(
     index: 9,
@@ -329,6 +349,8 @@ List<Chapter> chapters = [
       ),
     ),
     symbols: ['🌸', '🌙', '🌱'],
+    energyCost: 3,
+    difficulty: 1.9,
   ),
   Chapter(
     index: 10,
@@ -356,6 +378,8 @@ List<Chapter> chapters = [
       ),
     ),
     symbols: ['🔱', '✨', '🌊'],
+    energyCost: 3,
+    difficulty: 2.0,
   ),
   Chapter(
     index: 11,
@@ -383,6 +407,8 @@ List<Chapter> chapters = [
       ),
     ),
     symbols: ['🦎', '🐲', '🏔️'],
+    energyCost: 3,
+    difficulty: 2.2,
   ),
   Chapter(
     index: 12,
@@ -411,5 +437,7 @@ List<Chapter> chapters = [
       ),
     ),
     symbols: ['👑', '💰', '⭐'],
+    energyCost: 4,
+    difficulty: 2.5,
   ),
 ];
